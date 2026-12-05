@@ -1,0 +1,44 @@
+name: Fabriquer le ipa
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'projet.zip'
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Récupérer les fichiers
+        uses: actions/checkout@v4
+
+      - name: Décompresser le projet
+        run: unzip -q projet.zip -d projet
+
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+
+      - name: Générer le projet Xcode
+        working-directory: projet/PronoteRouge
+        run: xcodegen generate
+
+      - name: Compiler sans signature
+        working-directory: projet/PronoteRouge
+        run: |
+          xcodebuild -project PronoteRouge.xcodeproj -scheme PronoteRouge \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Fabriquer le ipa
+        working-directory: projet/PronoteRouge
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PronoteRouge.app Payload/
+          zip -qr PronoteRouge.ipa Payload
+
+      - name: Envoyer le ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: PronoteRouge-ipa
+          path: projet/PronoteRouge/PronoteRouge.ipa
